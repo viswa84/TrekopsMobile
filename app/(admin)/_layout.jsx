@@ -1,7 +1,7 @@
 import { Redirect, Tabs } from 'expo-router';
 import { CalendarDays, LayoutDashboard, MessageSquare, MoreHorizontal, Ticket } from 'lucide-react-native';
 import { useAuth } from '../../src/context/AuthContext';
-import { colors, typography } from '../../src/theme';
+import { AnimatedTabBar } from '../../src/components/ui/AnimatedTabBar';
 
 export default function AdminLayout() {
   const { isAuthenticated, isAdmin, bootstrapping } = useAuth();
@@ -11,21 +11,8 @@ export default function AdminLayout() {
 
   return (
     <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textSubtle,
-        tabBarStyle: {
-          borderTopColor: colors.borderMuted,
-          height: 64,
-          paddingTop: 6,
-          paddingBottom: 10,
-        },
-        tabBarLabelStyle: {
-          fontSize: typography.size['2xs'],
-          fontWeight: typography.weight.semibold,
-        },
-      }}
+      screenOptions={{ headerShown: false }}
+      tabBar={(props) => <AnimatedTabBar {...props} />}
     >
       <Tabs.Screen
         name="dashboard"
@@ -64,9 +51,23 @@ export default function AdminLayout() {
       />
       <Tabs.Screen name="bookings/[id]" options={{ href: null }} />
       <Tabs.Screen name="departures/[id]" options={{ href: null }} />
+      <Tabs.Screen name="departures/form" options={{ href: null }} />
+      <Tabs.Screen name="departures/participants/[id]" options={{ href: null }} />
+      <Tabs.Screen name="guides" options={{ href: null }} />
+      <Tabs.Screen name="finance" options={{ href: null }} />
+      <Tabs.Screen name="campaigns" options={{ href: null }} />
+      <Tabs.Screen name="followup" options={{ href: null }} />
+      <Tabs.Screen name="contacts" options={{ href: null }} />
+      <Tabs.Screen name="integrations" options={{ href: null }} />
+      <Tabs.Screen name="traffic" options={{ href: null }} />
       <Tabs.Screen name="chat/[phone]" options={{ href: null }} />
       <Tabs.Screen name="customers" options={{ href: null }} />
       <Tabs.Screen name="settings" options={{ href: null }} />
+      <Tabs.Screen name="coupons" options={{ href: null }} />
+      <Tabs.Screen name="cities" options={{ href: null }} />
+      <Tabs.Screen name="treks" options={{ href: null }} />
+      <Tabs.Screen name="treks/[id]" options={{ href: null }} />
+      <Tabs.Screen name="treks/form" options={{ href: null }} />
     </Tabs>
   );
 }

@@ -7,6 +7,10 @@ import { apolloClient } from '../src/graphql/client';
 import { AuthProvider } from '../src/context/AuthContext';
 import { ToastProvider } from '../src/context/ToastContext';
 import { SocketProvider } from '../src/context/SocketContext';
+import { CompanyThemeProvider } from '../src/context/CompanyThemeContext';
+import { CallProvider } from '../src/context/CallContext';
+import { IncomingCallModal } from '../src/components/ui/IncomingCallModal';
+import { ActiveCallScreen } from '../src/components/ui/ActiveCallScreen';
 
 export default function RootLayout() {
   return (
@@ -15,14 +19,23 @@ export default function RootLayout() {
         <ApolloProvider client={apolloClient}>
           <AuthProvider>
             <SocketProvider>
-              <ToastProvider>
-                <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
-                  <Stack.Screen name="index" />
-                  <Stack.Screen name="auth/login" />
-                  <Stack.Screen name="(admin)" />
-                  <Stack.Screen name="(customer)" />
-                </Stack>
-              </ToastProvider>
+              <CompanyThemeProvider>
+                <CallProvider>
+                  <ToastProvider>
+                    <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
+                      <Stack.Screen name="index" />
+                      <Stack.Screen name="auth/login" />
+                      <Stack.Screen name="(admin)" />
+                      <Stack.Screen name="(customer)" />
+                    </Stack>
+
+                    {/* Global call overlays — visible on top of any screen.
+                        IncomingCallModal → ringing-in · ActiveCallScreen → dialing/in-call */}
+                    <IncomingCallModal />
+                    <ActiveCallScreen />
+                  </ToastProvider>
+                </CallProvider>
+              </CompanyThemeProvider>
             </SocketProvider>
           </AuthProvider>
         </ApolloProvider>

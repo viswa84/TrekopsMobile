@@ -1,7 +1,7 @@
 import { Redirect, Tabs } from 'expo-router';
 import { Compass, MessageSquare, Ticket, User2 } from 'lucide-react-native';
 import { useAuth } from '../../src/context/AuthContext';
-import { colors, typography } from '../../src/theme';
+import { AnimatedTabBar } from '../../src/components/ui/AnimatedTabBar';
 
 export default function CustomerLayout() {
   const { isAuthenticated, isAdmin, bootstrapping } = useAuth();
@@ -11,19 +11,8 @@ export default function CustomerLayout() {
 
   return (
     <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textSubtle,
-        tabBarStyle: {
-          borderTopColor: colors.borderMuted,
-          height: 64, paddingTop: 6, paddingBottom: 10,
-        },
-        tabBarLabelStyle: {
-          fontSize: typography.size['2xs'],
-          fontWeight: typography.weight.semibold,
-        },
-      }}
+      screenOptions={{ headerShown: false }}
+      tabBar={(props) => <AnimatedTabBar {...props} />}
     >
       <Tabs.Screen name="treks" options={{ title: 'Explore', tabBarIcon: ({ color, size }) => <Compass size={size - 2} color={color} /> }} />
       <Tabs.Screen name="bookings" options={{ title: 'My Trips', tabBarIcon: ({ color, size }) => <Ticket size={size - 2} color={color} /> }} />

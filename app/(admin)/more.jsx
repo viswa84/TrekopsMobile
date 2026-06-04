@@ -2,7 +2,8 @@ import { useQuery } from '@apollo/client/react';
 import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
-  Building2, ChevronRight, Globe2, LogOut, Map, Megaphone, Receipt, Settings, ShieldCheck, User2, Users,
+  Building2, ChevronRight, Globe2, Inbox, LogOut, Map, Megaphone, Mountain, Plug2, Receipt,
+  Settings, ShieldCheck, Ticket, Timer, TrendingUp, User2, Users,
 } from 'lucide-react-native';
 
 import Screen from '../../src/components/ui/Screen';
@@ -19,12 +20,37 @@ const SECTIONS = [
   {
     title: 'Operations',
     items: [
+      { label: 'Treks', icon: Mountain, route: '/(admin)/treks' },
+      { label: 'Guides', icon: ShieldCheck, route: '/(admin)/guides' },
       { label: 'Customers', icon: Users, route: '/(admin)/customers' },
+      { label: 'Inquiries', icon: Inbox, route: '/(admin)/contacts' },
+      { label: 'Coupon Codes', icon: Ticket, route: '/(admin)/coupons' },
+      { label: 'Cities & Boarding Points', icon: Building2, route: '/(admin)/cities' },
+    ],
+  },
+  {
+    title: 'Marketing',
+    items: [
+      { label: 'Ad Campaigns', icon: Megaphone, route: '/(admin)/campaigns' },
+      { label: 'Follow-up Rules', icon: Timer, route: '/(admin)/followup' },
+    ],
+  },
+  {
+    title: 'Insights',
+    items: [
+      { label: 'Traffic & Analytics', icon: TrendingUp, route: '/(admin)/traffic' },
+    ],
+  },
+  {
+    title: 'Finance',
+    items: [
+      { label: 'Invoices, Payments & Refunds', icon: Receipt, route: '/(admin)/finance' },
     ],
   },
   {
     title: 'Account',
     items: [
+      { label: 'Integrations', icon: Plug2, route: '/(admin)/integrations' },
       { label: 'Profile & Settings', icon: Settings, route: '/(admin)/settings' },
     ],
   },
