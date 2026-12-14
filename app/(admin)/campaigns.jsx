@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  CheckCircle2, Megaphone, Pencil, Plus, Target, Trash2, TrendingUp, Users, Wallet, X,
+  CheckCircle2, Megaphone, Pencil, Plus, RefreshCw, Target, Trash2, TrendingUp, Users, Wallet, X,
 } from 'lucide-react-native';
 
 import Screen from '../../src/components/ui/Screen';
@@ -22,6 +22,7 @@ import EmptyState from '../../src/components/ui/EmptyState';
 import { SkeletonCard } from '../../src/components/ui/Skeleton';
 import DateField from '../../src/components/ui/DateField';
 import { useToast } from '../../src/context/ToastContext';
+import { ads } from '../../src/lib/marketingApi';
 import { GET_CAMPAIGNS } from '../../src/graphql/queries';
 import { CREATE_CAMPAIGN, UPDATE_CAMPAIGN, DELETE_CAMPAIGN } from '../../src/graphql/mutations';
 import { colors, palette, radius, shadow, spacing, typography } from '../../src/theme';
@@ -116,6 +117,19 @@ export default function CampaignsScreen() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+
+  const onSyncAds = async () => {
+    setSyncing(true);
+    try {
+      const r = await ads.sync();
+      const metaCount = r?.result?.meta?.synced;
+      if (r?.result?.meta?.ok) toast.success(`Synced ${metaCount} Meta campaign${metaCount !== 1 ? 's' : ''}`);
+      else toast.info(r?.result?.meta?.reason || 'Connect Meta Ads in Integrations to sync');
+      await refetch();
+    } catch (e) { toast.error(e?.message || 'Sync failed'); }
+    finally { setSyncing(false); }
+  };
 
   const { data, loading, refetch } = useQuery(GET_CAMPAIGNS, {
     variables: { status: filter === 'all' ? null : filter },
@@ -197,6 +211,12 @@ export default function CampaignsScreen() {
             <Text style={styles.totalLabel}>Avg CPL</Text>
           </View>
         </View>
+
+        {/* Sync ads */}
+        <Pressable onPress={onSyncAds} disabled={syncing} style={[styles.syncBtn, syncing && { opacity: 0.7 }]}>
+          {syncing ? <ActivityIndicator size="small" color={palette.primary[600]} /> : <RefreshCw size={14} color={palette.primary[600]} />}
+          <Text style={styles.syncText}>{syncing ? 'Syncing…' : 'Sync Meta / Google spend'}</Text>
+        </Pressable>
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2], marginTop: spacing[3], paddingBottom: spacing[2] }}>
           {FILTERS.map(f => <Pill key={f.key} active={filter === f.key} onPress={() => setFilter(f.key)}>{f.label}</Pill>)}
@@ -298,6 +318,8 @@ const styles = StyleSheet.create({
   totalCard: { flex: 1, backgroundColor: colors.bgElevated, borderWidth: 1, borderRadius: radius.lg, padding: spacing[3], alignItems: 'center', gap: 2 },
   totalValue: { fontSize: typography.size.base, fontWeight: '800' },
   totalLabel: { fontSize: typography.size['2xs'], color: colors.textMuted, fontWeight: typography.weight.medium },
+  syncBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: spacing[3], paddingVertical: spacing[2], borderRadius: radius.lg, backgroundColor: palette.primary[50], borderWidth: 1, borderColor: palette.primary[200] },
+  syncText: { fontSize: typography.size.xs, fontWeight: '700', color: palette.primary[700] },
 
   card: { backgroundColor: colors.bgElevated, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.borderMuted, padding: spacing[4], gap: spacing[3], ...shadow.xs },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },

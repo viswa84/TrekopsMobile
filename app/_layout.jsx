@@ -12,6 +12,7 @@ import { CallProvider } from '../src/context/CallContext';
 import { IncomingCallModal } from '../src/components/ui/IncomingCallModal';
 import { ActiveCallScreen } from '../src/components/ui/ActiveCallScreen';
 
+
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

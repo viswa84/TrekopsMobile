@@ -18,7 +18,7 @@ import { useMutation, useQuery } from '@apollo/client/react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ActionSheetIOS, ActivityIndicator, Alert, FlatList, KeyboardAvoidingView,
-  Modal as RNModal, Platform, Pressable, StyleSheet, Text, TextInput, View,
+  Modal as RNModal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
@@ -233,9 +233,17 @@ export default function ChatThreadScreen() {
     if (!socket) return;
     const onNew = (msg) => { if (!msg?.phone || msg.phone === phone) { refetch(); refetchChats(); } };
     const onStatus = () => refetch();
+    const onSession = () => refetchChats(); // aiToggled / conversationAssigned → refresh session badge
     socket.on('newMessage', onNew);
     socket.on('messageStatusUpdate', onStatus);
-    return () => { socket.off('newMessage', onNew); socket.off('messageStatusUpdate', onStatus); };
+    socket.on('aiToggled', onSession);
+    socket.on('conversationAssigned', onSession);
+    return () => {
+      socket.off('newMessage', onNew);
+      socket.off('messageStatusUpdate', onStatus);
+      socket.off('aiToggled', onSession);
+      socket.off('conversationAssigned', onSession);
+    };
   }, [socket, phone, refetch, refetchChats]);
 
   /* send text */
@@ -340,9 +348,8 @@ export default function ChatThreadScreen() {
     fetchMore({ variables: { phone, limit: 40, before: messages[0]._id } });
   }, [hasMore, messages, fetchMore, phone]);
 
-  // `chat/[phone]` is registered as a hidden tab sibling, so router.back()
-  // can land on the default tab (Dashboard). Navigate to the chat list explicitly.
-  const goBack = () => router.replace('/(admin)/chat');
+  // `chat/[phone]` is now part of a Stack, so router.back() works reliably.
+  const goBack = () => router.back();
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -368,7 +375,7 @@ export default function ChatThreadScreen() {
       </View>
 
       {/* Messages */}
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={0}>
         {loading && messages.length === 0 ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={palette.primary[600]} /></View>
         ) : (
@@ -616,7 +623,7 @@ function TemplateSheet({ visible, onClose, phone, onSent, toast }) {
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(false);
   const [picked, setPicked] = useState(null); // template object
-  const [params, setParams] = useState({ header: [], body: [] });
+  const [params, setParams] = useState({ header: [], body: [], buttons: {}, headerMedia: null });
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
@@ -630,14 +637,14 @@ function TemplateSheet({ visible, onClose, phone, onSent, toast }) {
   const pick = (t) => {
     setPicked(t);
     const s = parseTemplateSpec(t.components || []);
-    setParams({ header: Array(s.headerParamCount).fill(''), body: Array(s.bodyParamCount).fill('') });
+    setParams({ header: Array(s.headerParamCount).fill(''), body: Array(s.bodyParamCount).fill(''), buttons: {}, headerMedia: null });
   };
 
   const send = async () => {
     if (!picked) return;
     setSending(true);
     try {
-      const components = buildTemplateComponents(spec, { headerParams: params.header, bodyParams: params.body });
+      const components = buildTemplateComponents(spec, { headerParams: params.header, bodyParams: params.body, buttonParams: params.buttons, headerMedia: params.headerMedia });
       await sendTemplate(phone, { name: picked.name, language: picked.language, components });
       toast.success('Template sent');
       onSent?.(); onClose();
@@ -647,7 +654,7 @@ function TemplateSheet({ visible, onClose, phone, onSent, toast }) {
 
   return (
     <RNModal visible={visible} transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
-      <KeyboardAvoidingView style={bot.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={bot.root} behavior="padding">
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={[bot.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
           <View style={bot.handle} />
@@ -682,7 +689,65 @@ function TemplateSheet({ visible, onClose, phone, onSent, toast }) {
           ) : (
             <ScrollView style={{ maxHeight: 360 }} keyboardShouldPersistTaps="handled">
               <Text style={bot.tplPreview}>{spec.bodyText || picked.name}</Text>
-              {spec.headerMediaFormat ? <Text style={bot.warnInline}>This template needs a {spec.headerMediaFormat.toLowerCase()} header — not supported on mobile yet.</Text> : null}
+              
+              {spec.headerMediaFormat ? (
+                <View style={{ marginBottom: 16 }}>
+                  <Text style={bot.label}>Header Media ({spec.headerMediaFormat}) *</Text>
+                  <Pressable 
+                    onPress={async () => {
+                      try {
+                        let fileResult;
+                        if (spec.headerMediaFormat === 'IMAGE' || spec.headerMediaFormat === 'VIDEO') {
+                          await ImagePicker.requestMediaLibraryPermissionsAsync();
+                          fileResult = await ImagePicker.launchImageLibraryAsync({ 
+                            mediaTypes: spec.headerMediaFormat === 'VIDEO' ? ['videos'] : ['images'], 
+                            quality: 0.8 
+                          });
+                        } else {
+                          fileResult = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true });
+                        }
+                        
+                        if (fileResult.canceled) return;
+                        const asset = fileResult.assets[0];
+                        
+                        setSending(true);
+                        const formData = new FormData();
+                        formData.append('file', {
+                          uri: asset.uri,
+                          name: asset.name || asset.fileName || 'upload.bin',
+                          type: asset.mimeType || 'application/octet-stream'
+                        });
+                        
+                        const token = await getCachedToken();
+                        const res = await fetch(`${config.apiBaseUrl}/api/upload?folder=documents`, {
+                          method: 'POST',
+                          headers: { Authorization: `Bearer ${token}` },
+                          body: formData
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error || 'Upload failed');
+                        
+                        setParams(p => ({ ...p, headerMedia: { url: data.url, filename: data.filename } }));
+                        toast.success('Media attached');
+                      } catch (err) {
+                        toast.error(err.message || 'Attachment failed');
+                      } finally {
+                        setSending(false);
+                      }
+                    }}
+                    style={{ padding: 12, backgroundColor: palette.primary[50], borderRadius: 8, borderWidth: 1, borderColor: palette.primary[200], alignItems: 'center' }}
+                  >
+                    <Text style={{ color: palette.primary[700], fontWeight: '600' }}>
+                      {params.headerMedia ? (params.headerMedia.filename || 'Attached') : `Attach ${spec.headerMediaFormat}`}
+                    </Text>
+                  </Pressable>
+                  {params.headerMedia && (
+                    <Pressable onPress={() => setParams(p => ({ ...p, headerMedia: null }))} style={{ marginTop: 8, alignItems: 'flex-end' }}>
+                      <Text style={{ color: colors.error, fontSize: 12, fontWeight: '500' }}>Remove Media</Text>
+                    </Pressable>
+                  )}
+                </View>
+              ) : null}
               {Array.from({ length: spec.headerParamCount }, (_, i) => (
                 <View key={`h${i}`}><Text style={bot.label}>Header value {i + 1}</Text>
                   <TextInput style={bot.input} value={params.header[i] || ''} onChangeText={(t) => setParams(p => { const h = [...p.header]; h[i] = t; return { ...p, header: h }; })} placeholderTextColor={colors.textDisabled} /></View>
@@ -690,6 +755,26 @@ function TemplateSheet({ visible, onClose, phone, onSent, toast }) {
               {Array.from({ length: spec.bodyParamCount }, (_, i) => (
                 <View key={`b${i}`}><Text style={bot.label}>{`{{${i + 1}}}`} value</Text>
                   <TextInput style={bot.input} value={params.body[i] || ''} onChangeText={(t) => setParams(p => { const b = [...p.body]; b[i] = t; return { ...p, body: b }; })} placeholderTextColor={colors.textDisabled} /></View>
+              ))}
+              {spec.buttonParams?.map((b) => (
+                <View key={`btn${b.index}`}>
+                  {Array.from({ length: b.placeholderCount }, (_, i) => (
+                    <View key={`btn${b.index}_${i}`}>
+                      <Text style={bot.label}>Button {b.index + 1} - URL variable {i + 1}</Text>
+                      <TextInput 
+                        style={bot.input} 
+                        value={params.buttons[b.index]?.[i] || ''} 
+                        onChangeText={(t) => setParams(p => { 
+                          const existing = p.buttons[b.index] || [];
+                          const next = [...existing];
+                          next[i] = t;
+                          return { ...p, buttons: { ...p.buttons, [b.index]: next } }; 
+                        })} 
+                        placeholderTextColor={colors.textDisabled} 
+                      />
+                    </View>
+                  ))}
+                </View>
               ))}
               <Pressable onPress={() => setPicked(null)} style={bot.backLink}><Text style={bot.backText}>← Choose another template</Text></Pressable>
             </ScrollView>

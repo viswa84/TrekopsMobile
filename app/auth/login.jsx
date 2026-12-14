@@ -72,41 +72,28 @@ export default function LoginScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bgElevated }} edges={['bottom']}>
       <StatusBar style="light" />
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
         style={{ flex: 1 }}
       >
-        <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          {/* Hero */}
-          <LinearGradient
-            colors={[palette.primary[800], palette.primary[600]]}
-            style={styles.hero}
-          >
-            <View style={styles.brandRow}>
-              <View style={styles.logoBox}>
-                <Mountain size={26} color="#FFFFFF" strokeWidth={2.2} />
-              </View>
-              <Text style={styles.brandText}>TrekOps</Text>
-            </View>
-
-            <Text style={styles.heroTitle}>Welcome back</Text>
-            <Text style={styles.heroSubtitle}>
-              Manage bookings, departures and customers — all in one place.
-            </Text>
-
-            <View style={styles.statsRow}>
-              {[
-                { v: '2,500+', l: 'Bookings' },
-                { v: '₹45L+', l: 'Revenue' },
-                { v: '150+', l: 'Treks' },
-                { v: '4.9★', l: 'Rating' },
-              ].map((s) => (
-                <View key={s.l} style={styles.stat}>
-                  <Text style={styles.statVal}>{s.v}</Text>
-                  <Text style={styles.statLabel}>{s.l}</Text>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center' }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <View style={{ flex: 1, width: '100%', maxWidth: 480 }}>
+            {/* Hero */}
+            <LinearGradient
+              colors={[palette.primary[800], palette.primary[600]]}
+              style={styles.hero}
+            >
+              <View style={styles.brandRow}>
+                <View style={styles.logoBox}>
+                  <Mountain size={26} color="#FFFFFF" strokeWidth={2.2} />
                 </View>
-              ))}
-            </View>
-          </LinearGradient>
+                <Text style={styles.brandText}>TrekOps</Text>
+              </View>
+
+              <Text style={styles.heroTitle}>Welcome back</Text>
+              <Text style={styles.heroSubtitle}>
+                Manage bookings, departures and customers — all in one place.
+              </Text>
+            </LinearGradient>
 
           {/* Form card */}
           <View style={styles.formCard}>
@@ -175,6 +162,7 @@ export default function LoginScreen() {
             <Text style={styles.footer}>
               By signing in you agree to TrekOps' Terms & Privacy Policy.
             </Text>
+          </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

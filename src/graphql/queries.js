@@ -117,6 +117,30 @@ export const GET_CUSTOMERS = gql`
   }
 `;
 
+export const GET_CUSTOMER = gql`
+  query GetCustomer($id: ID!) {
+    getCustomer(id: $id) {
+      _id name email phone city totalTreks ltv tags joinDate createdAt
+    }
+  }
+`;
+
+/* ── Referrals ────────────────────────────────────── */
+export const GET_REFERRALS = gql`
+  query GetReferrals {
+    getReferrals {
+      _id referrerPhone code discountAmount totalUses maxUses active
+      usedBy { phone bookingId usedAt }
+      createdAt
+    }
+  }
+`;
+export const GET_REFERRAL_SETTINGS = gql`
+  query GetReferralSettings {
+    getReferralSettings { enabled discountAmount maxUsesPerCode }
+  }
+`;
+
 export const GET_CHATS = gql`
   query GetChats {
     getChats {
@@ -304,6 +328,43 @@ export const GET_COUPONS = gql`
       _id code description discountType discountValue
       minPeople maxUses usedCount validFrom validTo
       isActive createdAt updatedAt
+    }
+  }
+`;
+
+export const MANUAL_PAYMENTS = gql`
+  query ManualPayments($state: String, $limit: Int, $offset: Int) {
+    manualPayments(state: $state, limit: $limit, offset: $offset) {
+      total
+      pendingCount
+      items {
+        bookingId
+        txnid
+        state
+        amountExpected
+        amountClaimed
+        utr
+        screenshotUrl
+        submittedAt
+        submitCount
+        reviewedAt
+        reviewedByName
+        reviewNote
+        customerName
+        phone
+        email
+        trekName
+        departureId
+        departureDate
+        peopleCount
+        bookingAmount
+        paidAmount
+        pendingAmount
+        bookingStatus
+        paymentType
+        seatsAvailable
+        createdAt
+      }
     }
   }
 `;

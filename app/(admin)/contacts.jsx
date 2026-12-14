@@ -1,114 +1,122 @@
-/**
- * Admin — Contact Inquiries (website leads)
- * getContactInquiries(status, search) · updateContactStatus(id,status) · deleteContactInquiry(id)
- */
-import { useState } from 'react';
-import { useMutation, useQuery } from '@apollo/client/react';
-import { Alert, FlatList, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Inbox, Mail, MessageCircle, Phone, Trash2 } from 'lucide-react-native';
+import { useState, useEffect, useCallback } from 'react';
+import { FlatList, StyleSheet, Text, View, Linking, Pressable } from 'react-native';
+import { Users, Phone, Mail, MapPin, Ban, MessageCircle } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
 
 import Screen from '../../src/components/ui/Screen';
 import PageHeader from '../../src/components/ui/PageHeader';
 import SearchBar from '../../src/components/ui/SearchBar';
-import Pill from '../../src/components/ui/Pill';
 import EmptyState from '../../src/components/ui/EmptyState';
 import { SkeletonCard } from '../../src/components/ui/Skeleton';
-import { useToast } from '../../src/context/ToastContext';
-import { GET_CONTACT_INQUIRIES } from '../../src/graphql/queries';
-import { UPDATE_CONTACT_STATUS, DELETE_CONTACT_INQUIRY } from '../../src/graphql/mutations';
-import { colors, palette, radius, shadow, spacing, typography } from '../../src/theme';
-import { relativeTime } from '../../src/utils/format';
-
-const STATUSES = ['new', 'contacted', 'resolved'];
-const FILTERS = [{ key: 'all', label: 'All' }, { key: 'new', label: 'New' }, { key: 'contacted', label: 'Contacted' }, { key: 'resolved', label: 'Resolved' }];
-
-function tone(s) {
-  const v = (s || 'new').toLowerCase();
-  if (v === 'new') return { bg: palette.red[50], text: palette.red[600] };
-  if (v === 'contacted') return { bg: palette.amber[50], text: palette.amber[700] };
-  if (v === 'resolved') return { bg: palette.primary[50], text: palette.primary[700] };
-  return { bg: palette.slate[100], text: palette.slate[600] };
-}
+import Avatar from '../../src/components/ui/Avatar';
+import { useAuth } from '../../src/context/AuthContext';
+import { colors, palette, radius, spacing } from '../../src/theme';
 
 export default function ContactsScreen() {
-  const toast = useToast();
+  const { token } = useAuth();
+  const router = useRouter();
+  const [contacts, setContacts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState('all');
+  
+  const loadContacts = useCallback(async (isRefresh = false) => {
+    if (!token) return;
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
+    
+    try {
+      const res = await fetch(`${process.env.EXPO_PUBLIC_API_BASE_URL}/api/contacts`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      setContacts(data.contacts || []);
+    } catch (e) {
+      console.warn('Failed to fetch contacts:', e);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [token]);
 
-  const { data, loading, refetch } = useQuery(GET_CONTACT_INQUIRIES, {
-    variables: { status: filter === 'all' ? null : filter, search: search || null },
-    fetchPolicy: 'cache-and-network',
+  useEffect(() => {
+    loadContacts();
+  }, [loadContacts]);
+
+  const filtered = contacts.filter(c => {
+    if (!search) return true;
+    const q = search.toLowerCase();
+    return (c.name || '').toLowerCase().includes(q) || 
+           (c.phone || '').includes(q) || 
+           (c.email || '').toLowerCase().includes(q) ||
+           (c.city || '').toLowerCase().includes(q) ||
+           (c.trek || '').toLowerCase().includes(q);
   });
-  const [updateStatus] = useMutation(UPDATE_CONTACT_STATUS, { refetchQueries: [{ query: GET_CONTACT_INQUIRIES, variables: { status: null, search: null } }] });
-  const [deleteInquiry] = useMutation(DELETE_CONTACT_INQUIRY, { refetchQueries: [{ query: GET_CONTACT_INQUIRIES, variables: { status: null, search: null } }] });
-
-  const items = data?.getContactInquiries ?? [];
-
-  const cycleStatus = async (c) => {
-    const idx = STATUSES.indexOf((c.status || 'new').toLowerCase());
-    const next = STATUSES[(idx + 1) % STATUSES.length];
-    try { await updateStatus({ variables: { id: c._id, status: next } }); toast.success(`Marked ${next}`); refetch(); }
-    catch (e) { toast.error(e?.message || 'Could not update'); }
-  };
-  const onDelete = (c) => {
-    Alert.alert('Delete inquiry', `Delete inquiry from ${c.name || 'this lead'}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: async () => {
-        try { await deleteInquiry({ variables: { id: c._id } }); toast.success('Deleted'); refetch(); }
-        catch (e) { toast.error(e?.message || 'Could not delete'); }
-      } },
-    ]);
-  };
 
   return (
     <Screen padded={false}>
       <View style={{ paddingHorizontal: spacing[4], paddingTop: spacing[4] }}>
-        <PageHeader title="Inquiries" subtitle="Leads from your website contact form" back />
-        <SearchBar value={search} onChangeText={setSearch} placeholder="Search name, email, phone…" />
-        <View style={{ flexDirection: 'row', gap: spacing[2], marginTop: spacing[3], paddingBottom: spacing[2] }}>
-          {FILTERS.map(f => <Pill key={f.key} active={filter === f.key} onPress={() => setFilter(f.key)}>{f.label}</Pill>)}
-        </View>
+        <PageHeader title="Contacts" subtitle="Synced from bookings & chat" back />
+        <SearchBar value={search} onChangeText={setSearch} placeholder="Search name, phone, email…" />
+        <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: spacing[2], marginBottom: spacing[2] }}>
+          {filtered.length} contact{filtered.length === 1 ? '' : 's'}
+        </Text>
       </View>
 
-      {loading && !data ? (
-        <View style={{ padding: spacing[4], gap: spacing[3] }}>{[0, 1, 2].map(i => <SkeletonCard key={i} height={120} />)}</View>
-      ) : items.length === 0 ? (
-        <EmptyState icon={Inbox} title="No inquiries" message="Website contact-form submissions will show up here." />
+      {loading ? (
+        <View style={{ padding: spacing[4], gap: spacing[3] }}>{[0, 1, 2, 3].map(i => <SkeletonCard key={i} height={100} />)}</View>
+      ) : filtered.length === 0 ? (
+        <EmptyState icon={Users} title="No contacts found" message="Try a different search term." />
       ) : (
         <FlatList
-          data={items}
-          keyExtractor={c => c._id}
+          data={filtered}
+          keyExtractor={(c, idx) => c.phone || String(idx)}
           contentContainerStyle={{ padding: spacing[4], paddingBottom: spacing[20], gap: spacing[3] }}
-          onRefresh={refetch}
-          refreshing={loading}
-          renderItem={({ item: c }) => {
-            const t = tone(c.status);
-            return (
-              <View style={styles.card}>
-                <View style={styles.top}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.name}>{c.name || 'Unknown'}</Text>
-                    <Text style={styles.time}>{relativeTime(c.createdAt)}</Text>
+          onRefresh={() => loadContacts(true)}
+          refreshing={refreshing}
+          renderItem={({ item: c }) => (
+            <View style={styles.card}>
+              <View style={styles.header}>
+                <Avatar name={c.name} size={40} />
+                <View style={{ flex: 1, marginLeft: spacing[3] }}>
+                  <Text style={styles.name}>{c.name || 'Unknown'}</Text>
+                  {c.trek ? <Text style={styles.trek}>{c.trek}</Text> : null}
+                </View>
+                {c.optedOut ? (
+                  <View style={styles.optOut}>
+                    <Ban size={12} color={palette.amber[600]} />
+                    <Text style={styles.optOutText}>Opted out</Text>
                   </View>
-                  <Pressable onPress={() => cycleStatus(c)} style={[styles.statusPill, { backgroundColor: t.bg }]}>
-                    <Text style={[styles.statusText, { color: t.text }]}>{c.status || 'new'}</Text>
-                  </Pressable>
-                </View>
-                {c.message ? <Text style={styles.msg}>{c.message}</Text> : null}
-                <View style={styles.actions}>
-                  {c.phone ? (
-                    <>
-                      <Pressable onPress={() => Linking.openURL(`tel:${c.phone}`)} style={styles.actBtn}><Phone size={14} color={palette.primary[600]} /><Text style={styles.actText}>Call</Text></Pressable>
-                      <Pressable onPress={() => Linking.openURL(`https://wa.me/${c.phone.replace(/\D/g, '')}`)} style={styles.actBtn}><MessageCircle size={14} color={palette.primary[600]} /><Text style={styles.actText}>WhatsApp</Text></Pressable>
-                    </>
-                  ) : null}
-                  {c.email ? <Pressable onPress={() => Linking.openURL(`mailto:${c.email}`)} style={styles.actBtn}><Mail size={14} color={palette.primary[600]} /><Text style={styles.actText}>Email</Text></Pressable> : null}
-                  <View style={{ flex: 1 }} />
-                  <Pressable onPress={() => onDelete(c)} style={styles.delBtn}><Trash2 size={15} color={palette.red[500]} /></Pressable>
-                </View>
+                ) : null}
               </View>
-            );
-          }}
+              <View style={styles.details}>
+                {c.phone ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Pressable onPress={() => Linking.openURL(`tel:${c.phone}`)} style={styles.detailRow}>
+                      <Phone size={14} color={colors.textMuted} />
+                      <Text style={styles.detailText}>{c.phone}</Text>
+                    </Pressable>
+                    <Pressable onPress={() => router.push(`/(admin)/chat/${c.phone.replace(/\D/g, '')}`)} style={styles.chatBtn}>
+                      <MessageCircle size={14} color={palette.primary[700]} />
+                      <Text style={styles.chatBtnText}>Chat</Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+                {c.email ? (
+                  <View style={styles.detailRow}>
+                    <Mail size={14} color={colors.textMuted} />
+                    <Text style={styles.detailText}>{c.email}</Text>
+                  </View>
+                ) : null}
+                {c.city ? (
+                  <View style={styles.detailRow}>
+                    <MapPin size={14} color={colors.textMuted} />
+                    <Text style={styles.detailText}>{c.city}</Text>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          )}
         />
       )}
     </Screen>
@@ -116,15 +124,66 @@ export default function ContactsScreen() {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.bgElevated, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.borderMuted, padding: spacing[4], gap: spacing[2], ...shadow.xs },
-  top: { flexDirection: 'row', alignItems: 'flex-start' },
-  name: { fontSize: typography.size.base, fontWeight: typography.weight.bold, color: colors.text },
-  time: { fontSize: typography.size['2xs'], color: colors.textSubtle, marginTop: 2 },
-  statusPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.full },
-  statusText: { fontSize: 10, fontWeight: '800', textTransform: 'capitalize' },
-  msg: { fontSize: typography.size.sm, color: colors.textMuted, lineHeight: 20 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderMuted, paddingTop: spacing[2] },
-  actBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.full, backgroundColor: palette.primary[50] },
-  actText: { fontSize: typography.size.xs, fontWeight: '700', color: palette.primary[700] },
-  delBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bgMuted },
+  card: {
+    backgroundColor: '#fff',
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing[4],
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing[3],
+  },
+  name: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  trek: {
+    fontSize: 12,
+    color: colors.textMuted,
+    marginTop: 2,
+  },
+  optOut: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: palette.amber[50],
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
+    gap: 4,
+  },
+  optOutText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: palette.amber[600],
+  },
+  details: {
+    gap: spacing[2],
+  },
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[2],
+  },
+  detailText: {
+    fontSize: 13,
+    color: colors.textMuted,
+  },
+  chatBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: palette.primary[50],
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
+  },
+  chatBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: palette.primary[700],
+  }
 });

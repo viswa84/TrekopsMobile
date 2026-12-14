@@ -13,6 +13,7 @@ export default function AdminLayout() {
     <Tabs
       screenOptions={{ headerShown: false }}
       tabBar={(props) => <AnimatedTabBar {...props} />}
+      backBehavior="history"
     >
       <Tabs.Screen
         name="dashboard"
@@ -55,12 +56,16 @@ export default function AdminLayout() {
       <Tabs.Screen name="departures/participants/[id]" options={{ href: null }} />
       <Tabs.Screen name="guides" options={{ href: null }} />
       <Tabs.Screen name="finance" options={{ href: null }} />
+      <Tabs.Screen name="payment-verification" options={{ href: null }} />
       <Tabs.Screen name="campaigns" options={{ href: null }} />
       <Tabs.Screen name="followup" options={{ href: null }} />
+      <Tabs.Screen name="inquiries" options={{ href: null }} />
       <Tabs.Screen name="contacts" options={{ href: null }} />
       <Tabs.Screen name="integrations" options={{ href: null }} />
       <Tabs.Screen name="traffic" options={{ href: null }} />
-      <Tabs.Screen name="chat/[phone]" options={{ href: null }} />
+      <Tabs.Screen name="broadcast" options={{ href: null }} />
+      <Tabs.Screen name="referrals" options={{ href: null }} />
+      <Tabs.Screen name="ai-logs" options={{ href: null }} />
       <Tabs.Screen name="customers" options={{ href: null }} />
       <Tabs.Screen name="settings" options={{ href: null }} />
       <Tabs.Screen name="coupons" options={{ href: null }} />

@@ -4,12 +4,18 @@
  * Visible whenever callState === 'ringing-in'.
  */
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Phone, PhoneIncoming, PhoneOff } from 'lucide-react-native';
+import { Animated, Easing, Modal, Platform, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { Phone, PhoneOff, PhoneIncoming } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useCall } from '../../context/CallContext';
 import { useCompanyTheme } from '../../context/CompanyThemeContext';
 import { maskPhone } from '../../utils/format';
-import { radius, spacing, typography } from '../../theme';
+import { typography } from '../../theme';
+
+function getInitials(name) {
+  if (!name) return '?';
+  return name.replace(/\D/g, '').slice(-2) || name.slice(0, 2).toUpperCase();
+}
 
 export function IncomingCallModal() {
   const { callState, incomingPhone, answerCall, rejectCall } = useCall();
@@ -23,8 +29,8 @@ export function IncomingCallModal() {
     if (!visible) { pulse.setValue(1); return; }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 1.15, duration: 600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 1,    duration: 600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 1.15, duration: 800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 1,    duration: 800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
       ])
     );
     loop.start();
@@ -34,118 +40,150 @@ export function IncomingCallModal() {
   if (!visible) return null;
 
   const displayName = incomingPhone ? maskPhone(incomingPhone) : 'Unknown';
+  const initials = getInitials(incomingPhone);
 
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent>
-      <View style={styles.overlay}>
-        <View style={styles.card}>
-          {/* ── header ── */}
-          <View style={[styles.header, { backgroundColor: primary[600] }]}>
-            <Animated.View style={{ transform: [{ scale: pulse }] }}>
-              <View style={styles.iconCircle}>
-                <PhoneIncoming size={28} color="#FFFFFF" />
-              </View>
-            </Animated.View>
-            <Text style={styles.headerTitle}>Incoming Call</Text>
-            <Text style={styles.headerSub}>WhatsApp Voice</Text>
-          </View>
+      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
 
-          {/* ── caller info ── */}
-          <View style={styles.body}>
-            <View style={[styles.avatar, { backgroundColor: primary[100] }]}>
-              <Text style={[styles.avatarText, { color: primary[700] }]}>
-                {(incomingPhone ?? '?').slice(-2)}
-              </Text>
-            </View>
-            <Text style={styles.callerName}>{displayName}</Text>
-            <Text style={styles.callerSub}>is calling you via WhatsApp</Text>
-          </View>
-
-          {/* ── actions ── */}
-          <View style={styles.actions}>
-            <Pressable
-              onPress={rejectCall}
-              style={({ pressed }) => [styles.btn, styles.btnDecline, pressed && { opacity: 0.85 }]}
-            >
-              <PhoneOff size={22} color="#FFFFFF" />
-              <Text style={styles.btnText}>Decline</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={answerCall}
-              style={({ pressed }) => [styles.btn, styles.btnAnswer, { backgroundColor: primary[600] }, pressed && { opacity: 0.85 }]}
-            >
-              <Phone size={22} color="#FFFFFF" />
-              <Text style={styles.btnText}>Answer</Text>
-            </Pressable>
+      <LinearGradient
+        colors={[ '#0B1120', primary[900] || '#064E3B', '#0B1120' ]}
+        locations={[0, 0.55, 1]}
+        style={styles.root}
+      >
+        {/* ── Top label ─────────────────────────────────────── */}
+        <View style={styles.topBar}>
+          <View style={styles.encryptionPill}>
+            <Text style={styles.topLabel}>WhatsApp Voice Call</Text>
           </View>
         </View>
-      </View>
+
+        {/* ── Avatar + name + status ─────────────────────────── */}
+        <View style={styles.center}>
+          <Animated.View
+            style={[
+              styles.avatarRing,
+              { transform: [{ scale: pulse }], borderColor: primary[400] || '#34D399' },
+            ]}
+          >
+            <View style={[styles.avatar, { backgroundColor: primary[600] || '#059669' }]}>
+              <Text style={styles.avatarText}>{initials}</Text>
+            </View>
+          </Animated.View>
+
+          <Text style={styles.name} numberOfLines={1}>{displayName}</Text>
+          <Text style={styles.phone}>{incomingPhone}</Text>
+
+          <View style={styles.statusRow}>
+            <PhoneIncoming size={16} color="#34D399" />
+            <Text style={styles.statusText}>Incoming...</Text>
+          </View>
+        </View>
+
+        {/* ── Actions ── */}
+        <View style={styles.actions}>
+          {/* Decline */}
+          <View style={styles.actionColumn}>
+            <Pressable
+              onPress={rejectCall}
+              style={({ pressed }) => [
+                styles.btn, styles.btnDecline,
+                pressed && { opacity: 0.85, transform: [{ scale: 0.95 }] }
+              ]}
+            >
+              <PhoneOff size={32} color="#FFFFFF" />
+            </Pressable>
+            <Text style={styles.actionLabel}>Decline</Text>
+          </View>
+
+          {/* Answer */}
+          <View style={styles.actionColumn}>
+            <Pressable
+              onPress={answerCall}
+              style={({ pressed }) => [
+                styles.btn, styles.btnAnswer,
+                pressed && { opacity: 0.85, transform: [{ scale: 0.95 }] }
+              ]}
+            >
+              <Phone size={32} color="#FFFFFF" />
+            </Pressable>
+            <Text style={styles.actionLabel}>Answer</Text>
+          </View>
+        </View>
+      </LinearGradient>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
+  root: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: spacing[6],
+    paddingTop: Platform.OS === 'ios' ? 60 : 40,
+    paddingBottom: 60,
+    paddingHorizontal: 24,
+    justifyContent: 'space-between',
   },
-  card: {
-    width: '100%',
-    maxWidth: 340,
-    backgroundColor: '#FFFFFF',
-    borderRadius: radius['2xl'],
-    overflow: 'hidden',
+
+  /* top */
+  topBar: { alignItems: 'center' },
+  encryptionPill: {
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderRadius: 999,
   },
-  header: {
-    alignItems: 'center',
-    paddingVertical: spacing[6],
-    gap: spacing[2],
+  topLabel: {
+    fontSize: typography.size.xs,
+    fontWeight: typography.weight.medium,
+    color: 'rgba(255,255,255,0.7)',
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
   },
-  iconCircle: {
-    width: 64, height: 64,
-    borderRadius: 32,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: { fontSize: typography.size.xl, fontWeight: typography.weight.bold, color: '#FFFFFF' },
-  headerSub: { fontSize: typography.size.sm, color: 'rgba(255,255,255,0.8)' },
-  body: {
-    alignItems: 'center',
-    paddingVertical: spacing[6],
-    gap: spacing[2],
+
+  /* center block */
+  center: { alignItems: 'center', gap: 14, marginTop: -40 },
+  avatarRing: {
+    width: 140, height: 140,
+    borderRadius: 70,
+    borderWidth: 3,
+    padding: 4,
+    alignItems: 'center', justifyContent: 'center',
   },
   avatar: {
-    width: 72, height: 72,
-    borderRadius: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing[2],
+    width: 122, height: 122,
+    borderRadius: 61,
+    alignItems: 'center', justifyContent: 'center',
   },
-  avatarText: { fontSize: typography.size['3xl'], fontWeight: typography.weight.bold },
-  callerName: { fontSize: typography.size.xl, fontWeight: typography.weight.bold, color: '#0F172A' },
-  callerSub: { fontSize: typography.size.sm, color: '#64748B' },
+  avatarText: { fontSize: 48, fontWeight: '900', color: '#FFFFFF', letterSpacing: 1 },
+  name: { fontSize: typography.size['3xl'], fontWeight: typography.weight.bold, color: '#FFFFFF', marginTop: 12 },
+  phone: { fontSize: typography.size.lg, color: 'rgba(255,255,255,0.7)', fontVariant: ['tabular-nums'] },
+  
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 8,
+  },
+  statusText: { fontSize: typography.size.base, color: '#34D399', fontWeight: typography.weight.semibold },
+
+  /* actions */
   actions: {
     flexDirection: 'row',
-    padding: spacing[5],
-    gap: spacing[3],
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    justifyContent: 'space-between',
+    paddingHorizontal: 40,
+    marginBottom: 20,
+  },
+  actionColumn: {
+    alignItems: 'center',
+    gap: 12,
   },
   btn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing[2],
-    paddingVertical: spacing[4],
-    borderRadius: radius.xl,
+    width: 76, height: 76,
+    borderRadius: 38,
+    alignItems: 'center', justifyContent: 'center',
+    shadowOpacity: 0.45, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 8,
   },
-  btnDecline: { backgroundColor: '#DC2626' },
-  btnAnswer: {},
-  btnText: { fontSize: typography.size.base, fontWeight: typography.weight.bold, color: '#FFFFFF' },
+  btnDecline: { backgroundColor: '#EF4444', shadowColor: '#EF4444' },
+  btnAnswer: { backgroundColor: '#22C55E', shadowColor: '#22C55E' },
+  actionLabel: { fontSize: typography.size.sm, color: '#FFFFFF', fontWeight: typography.weight.medium },
 });

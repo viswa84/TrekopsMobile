@@ -28,6 +28,9 @@
 import {
   createContext, useCallback, useContext, useEffect, useRef, useState,
 } from 'react';
+import { PermissionsAndroid, Platform } from 'react-native';
+import { Audio } from 'expo-av';
+import RNCallKeep from 'react-native-callkeep';
 import { config } from '../lib/config';
 import { getCachedToken, storage } from '../lib/storage';
 import { useSocket } from './SocketContext';
@@ -191,6 +194,8 @@ export function CallProvider({ children }) {
   const pcRef           = useRef(null);
   const localStreamRef  = useRef(null);
   const timerRef        = useRef(null);
+  const incomingSoundRef = useRef(null);
+  const outgoingSoundRef = useRef(null);
 
   // Keep callStateRef in sync
   useEffect(() => { callStateRef.current = callState; }, [callState]);
@@ -291,6 +296,17 @@ export function CallProvider({ children }) {
     };
     pc.onconnectionstatechange    = () => handleStateChange(pc.connectionState);
     pc.oniceconnectionstatechange = () => handleStateChange(pc.iceConnectionState);
+
+    if (Platform.OS === 'android') {
+      try {
+        const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
+        if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
+          throw new Error('Microphone permission is required for voice calling');
+        }
+      } catch (err) {
+        throw new Error('Failed to request microphone permission');
+      }
+    }
 
     const stream = await md.getUserMedia({ audio: true, video: false });
     localStreamRef.current = stream;
@@ -472,7 +488,31 @@ export function CallProvider({ children }) {
     const id = activeCallIdRef.current;
     teardown('idle'); // release mic immediately
     if (id) { try { await callApi('/terminate', { callId: id }); } catch {} }
+    RNCallKeep.endAllCalls();
   }, [teardown]);
+
+  /* ── CallKeep integration ─────────────────────────────── */
+  useEffect(() => {
+    const answerListener = ({ callUUID }) => {
+      // The user tapped Answer on the native screen
+      if (incomingData?.callId === callUUID || !incomingData) {
+        answerCall();
+      }
+    };
+    
+    const endListener = ({ callUUID }) => {
+      // The user tapped Decline/End on the native screen
+      rejectCall();
+    };
+
+    RNCallKeep.addEventListener('answerCall', answerListener);
+    RNCallKeep.addEventListener('endCall', endListener);
+
+    return () => {
+      RNCallKeep.removeEventListener('answerCall');
+      RNCallKeep.removeEventListener('endCall');
+    };
+  }, [answerCall, rejectCall, incomingData]);
 
   /* ── requestPermission ────────────────────────────────── */
   const requestPermission = useCallback(async (phone) => {
@@ -494,6 +534,73 @@ export function CallProvider({ children }) {
       return next;
     });
   }, []);
+
+  /* ── ringtones ────────────────────────────────────────── */
+  useEffect(() => {
+    Audio.setAudioModeAsync({
+      playsInSilentModeIOS: true,
+      staysActiveInBackground: true,
+      shouldDuckAndroid: true,
+    }).catch(e => console.log('[Call] Audio mode error:', e));
+
+    let isMounted = true;
+
+    const playIncoming = async () => {
+      try {
+        const { sound } = await Audio.Sound.createAsync(
+          require('../../assets/sounds/ringtone-incoming.mp3'),
+          { isLooping: true }
+        );
+        if (!isMounted || callStateRef.current !== 'ringing-in') { 
+          await sound.unloadAsync(); 
+          return; 
+        }
+        incomingSoundRef.current = sound;
+        await sound.playAsync();
+      } catch (e) { console.log('[Call] Incoming sound error:', e); }
+    };
+
+    const playOutgoing = async () => {
+      try {
+        const { sound } = await Audio.Sound.createAsync(
+          require('../../assets/sounds/ringtone-outgoing.mp3'),
+          { isLooping: true }
+        );
+        if (!isMounted || callStateRef.current !== 'dialing') { 
+          await sound.unloadAsync(); 
+          return; 
+        }
+        outgoingSoundRef.current = sound;
+        await sound.playAsync();
+      } catch (e) { console.log('[Call] Outgoing sound error:', e); }
+    };
+
+    const stopSounds = async () => {
+      if (incomingSoundRef.current) {
+        await incomingSoundRef.current.stopAsync().catch(() => {});
+        await incomingSoundRef.current.unloadAsync().catch(() => {});
+        incomingSoundRef.current = null;
+      }
+      if (outgoingSoundRef.current) {
+        await outgoingSoundRef.current.stopAsync().catch(() => {});
+        await outgoingSoundRef.current.unloadAsync().catch(() => {});
+        outgoingSoundRef.current = null;
+      }
+    };
+
+    if (callState === 'ringing-in') {
+      playIncoming();
+    } else if (callState === 'dialing') {
+      playOutgoing();
+    } else {
+      stopSounds();
+    }
+
+    return () => {
+      isMounted = false;
+      stopSounds();
+    };
+  }, [callState]);
 
   return (
     <CallContext.Provider value={{

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import { storage, setCachedToken } from '../lib/storage';
 import { apolloClient } from '../graphql/client';
+import messaging from '@react-native-firebase/messaging';
 
 const AuthContext = createContext(null);
 
@@ -30,6 +31,28 @@ export function AuthProvider({ children }) {
     setCachedToken(newToken);
     setToken(newToken);
     setUser(userData);
+
+    // Register FCM Token
+    try {
+      const authStatus = await messaging().requestPermission();
+      const enabled =
+        authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
+        authStatus === messaging.AuthorizationStatus.PROVISIONAL;
+
+      if (enabled) {
+        const fcmToken = await messaging().getToken();
+        await fetch(`${process.env.EXPO_PUBLIC_API_BASE_URL}/api/user/fcm-token`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${newToken}`,
+          },
+          body: JSON.stringify({ fcmToken }),
+        });
+      }
+    } catch (e) {
+      console.warn('FCM Token generation failed:', e);
+    }
   }, []);
 
   const updateUser = useCallback(async (updates) => {

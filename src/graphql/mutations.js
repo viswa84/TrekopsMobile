@@ -85,6 +85,35 @@ export const UNASSIGN_GUIDE = gql`
   }
 `;
 
+/* ── Customers CRUD ───────────────────────────────── */
+export const CREATE_CUSTOMER = gql`
+  mutation CreateCustomer($input: CreateCustomerInput!) {
+    createCustomer(input: $input) { _id name email phone city }
+  }
+`;
+export const UPDATE_CUSTOMER = gql`
+  mutation UpdateCustomer($id: ID!, $input: UpdateCustomerInput!) {
+    updateCustomer(id: $id, input: $input) { _id name email phone city tags }
+  }
+`;
+export const DELETE_CUSTOMER = gql`
+  mutation DeleteCustomer($id: ID!) {
+    deleteCustomer(id: $id) { message customer { _id name } }
+  }
+`;
+
+/* ── Referrals ────────────────────────────────────── */
+export const UPDATE_REFERRAL = gql`
+  mutation UpdateReferral($id: ID!, $input: UpdateReferralInput!) {
+    updateReferral(id: $id, input: $input) { _id discountAmount maxUses active }
+  }
+`;
+export const UPDATE_REFERRAL_SETTINGS = gql`
+  mutation UpdateReferralSettings($input: ReferralSettingsInput!) {
+    updateReferralSettings(input: $input)
+  }
+`;
+
 /* ── Contact inquiries ────────────────────────────── */
 export const UPDATE_CONTACT_STATUS = gql`
   mutation UpdateContactStatus($id: ID!, $status: String!) {
@@ -203,6 +232,12 @@ export const DELETE_TREK = gql`
     deleteTrek(id: $id) { message }
   }
 `;
+export const PUBLISH_TREK = gql`
+  mutation PublishTrek($id: ID!) { publishTrek(id: $id) { _id isActive } }
+`;
+export const UNPUBLISH_TREK = gql`
+  mutation UnpublishTrek($id: ID!) { unpublishTrek(id: $id) { _id isActive } }
+`;
 
 /* ── Departures CRUD ──────────────────────────────── */
 export const CREATE_DEPARTURE = gql`
@@ -283,5 +318,30 @@ export const UPDATE_BOARDING_POINT = gql`
 export const DELETE_BOARDING_POINT = gql`
   mutation DeleteBoardingPoint($id: ID!) {
     deleteBoardingPoint(id: $id)
+  }
+`;
+
+export const APPROVE_MANUAL_PAYMENT = gql`
+  mutation ApproveManualPayment($bookingId: ID!, $amountReceived: Float, $note: String) {
+    approveManualPayment(bookingId: $bookingId, amountReceived: $amountReceived, note: $note) {
+      success
+      message
+      bookingId
+      bookingStatus
+      paidAmount
+      pendingAmount
+      participantLink
+    }
+  }
+`;
+
+export const REJECT_MANUAL_PAYMENT = gql`
+  mutation RejectManualPayment($bookingId: ID!, $reason: String!) {
+    rejectManualPayment(bookingId: $bookingId, reason: $reason) {
+      success
+      message
+      bookingId
+      bookingStatus
+    }
   }
 `;

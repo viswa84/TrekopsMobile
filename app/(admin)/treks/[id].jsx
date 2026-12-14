@@ -8,7 +8,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  CalendarDays, ChevronLeft, Clock, ListChecks, MapPin, Mountain, Package,
+  CalendarDays, ChevronLeft, Clock, Eye, EyeOff, ListChecks, MapPin, Mountain, Package,
   Pencil, Trash2, TrendingUp, Users,
 } from 'lucide-react-native';
 
@@ -16,7 +16,7 @@ import Card from '../../../src/components/ui/Card';
 import { Skeleton } from '../../../src/components/ui/Skeleton';
 import { useToast } from '../../../src/context/ToastContext';
 import { GET_TREK, GET_TREKS } from '../../../src/graphql/queries';
-import { DELETE_TREK } from '../../../src/graphql/mutations';
+import { DELETE_TREK, PUBLISH_TREK, UNPUBLISH_TREK } from '../../../src/graphql/mutations';
 import { colors, difficultyColors, palette, radius, spacing, typography } from '../../../src/theme';
 import { formatINR } from '../../../src/utils/format';
 
@@ -47,8 +47,17 @@ export default function TrekDetailScreen() {
   const toast = useToast();
   const { data, loading } = useQuery(GET_TREK, { variables: { id } });
   const [deleteTrek] = useMutation(DELETE_TREK, { refetchQueries: [{ query: GET_TREKS }] });
+  const [publishTrek, { loading: publishing }] = useMutation(PUBLISH_TREK, { refetchQueries: [{ query: GET_TREKS }, { query: GET_TREK, variables: { id } }] });
+  const [unpublishTrek, { loading: unpublishing }] = useMutation(UNPUBLISH_TREK, { refetchQueries: [{ query: GET_TREKS }, { query: GET_TREK, variables: { id } }] });
 
   const t = data?.getTrek;
+
+  const togglePublish = async () => {
+    try {
+      if (t.isActive) { await unpublishTrek({ variables: { id } }); toast.success('Trek unpublished — hidden from customers'); }
+      else { await publishTrek({ variables: { id } }); toast.success('Trek published — live for customers'); }
+    } catch (e) { toast.error(e?.message || 'Could not update'); }
+  };
   const img = t?.image || (t?.images && t.images[0]) || null;
   const c = difficultyColors[t?.difficulty] || difficultyColors.Moderate;
 
@@ -84,6 +93,26 @@ export default function TrekDetailScreen() {
           <Card><Skeleton height={120} /></Card>
         ) : (
           <>
+            {/* Publish status banner */}
+            <Pressable
+              onPress={togglePublish}
+              disabled={publishing || unpublishing}
+              style={[styles.publishRow, { backgroundColor: t.isActive ? palette.primary[50] : palette.amber[50], borderColor: t.isActive ? palette.primary[200] : palette.amber[200] }]}
+            >
+              {t.isActive ? <Eye size={16} color={palette.primary[600]} /> : <EyeOff size={16} color={palette.amber[600]} />}
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.publishTitle, { color: t.isActive ? palette.primary[700] : palette.amber[700] }]}>
+                  {t.isActive ? 'Published — live for customers' : 'Unpublished — hidden'}
+                </Text>
+                <Text style={styles.publishHint}>Tap to {t.isActive ? 'unpublish' : 'publish'}</Text>
+              </View>
+              {(publishing || unpublishing) ? null : (
+                <View style={[styles.publishToggle, t.isActive && styles.publishToggleOn]}>
+                  <View style={[styles.publishKnob, t.isActive && styles.publishKnobOn]} />
+                </View>
+              )}
+            </Pressable>
+
             {/* actions */}
             <View style={styles.actions}>
               <Pressable onPress={() => router.push(`/(admin)/treks/form?editId=${id}`)} style={[styles.aBtn, styles.edit]}>
@@ -138,6 +167,13 @@ const styles = StyleSheet.create({
   heroLoc: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
   heroLocText: { fontSize: typography.size.sm, color: 'rgba(255,255,255,0.9)' },
 
+  publishRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], padding: spacing[3], borderRadius: radius.lg, borderWidth: 1, marginBottom: spacing[3] },
+  publishTitle: { fontSize: typography.size.sm, fontWeight: typography.weight.bold },
+  publishHint: { fontSize: typography.size['2xs'], color: colors.textMuted, marginTop: 1 },
+  publishToggle: { width: 44, height: 26, borderRadius: 13, backgroundColor: colors.borderStrong, padding: 3, justifyContent: 'center' },
+  publishToggleOn: { backgroundColor: palette.primary[500] },
+  publishKnob: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#fff' },
+  publishKnobOn: { alignSelf: 'flex-end' },
   actions: { flexDirection: 'row', gap: spacing[2] },
   aBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: spacing[3], borderRadius: radius.lg, borderWidth: 1 },
   edit: { backgroundColor: palette.primary[600], borderColor: palette.primary[600] },

@@ -2,8 +2,8 @@ import { useQuery } from '@apollo/client/react';
 import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
-  Building2, ChevronRight, Globe2, Inbox, LogOut, Map, Megaphone, Mountain, Plug2, Receipt,
-  Settings, ShieldCheck, Ticket, Timer, TrendingUp, User2, Users,
+  Bot, Building2, ChevronRight, Gift, Globe2, Inbox, LogOut, Map, Megaphone, Mountain,
+  Plug2, Receipt, Send, Settings, ShieldCheck, Ticket, Timer, TrendingUp, User2, Users,
 } from 'lucide-react-native';
 
 import Screen from '../../src/components/ui/Screen';
@@ -23,7 +23,8 @@ const SECTIONS = [
       { label: 'Treks', icon: Mountain, route: '/(admin)/treks' },
       { label: 'Guides', icon: ShieldCheck, route: '/(admin)/guides' },
       { label: 'Customers', icon: Users, route: '/(admin)/customers' },
-      { label: 'Inquiries', icon: Inbox, route: '/(admin)/contacts' },
+      { label: 'Contacts', icon: Users, route: '/(admin)/contacts' },
+      { label: 'Inquiries', icon: Inbox, route: '/(admin)/inquiries' },
       { label: 'Coupon Codes', icon: Ticket, route: '/(admin)/coupons' },
       { label: 'Cities & Boarding Points', icon: Building2, route: '/(admin)/cities' },
     ],
@@ -31,8 +32,16 @@ const SECTIONS = [
   {
     title: 'Marketing',
     items: [
+      { label: 'Broadcast', icon: Send, route: '/(admin)/broadcast' },
       { label: 'Ad Campaigns', icon: Megaphone, route: '/(admin)/campaigns' },
       { label: 'Follow-up Rules', icon: Timer, route: '/(admin)/followup' },
+      { label: 'Referrals', icon: Gift, route: '/(admin)/referrals' },
+    ],
+  },
+  {
+    title: 'Quality',
+    items: [
+      { label: 'AI Logs', icon: Bot, route: '/(admin)/ai-logs' },
     ],
   },
   {
@@ -44,6 +53,7 @@ const SECTIONS = [
   {
     title: 'Finance',
     items: [
+      { label: 'Payment Verification', icon: ShieldCheck, route: '/(admin)/payment-verification' },
       { label: 'Invoices, Payments & Refunds', icon: Receipt, route: '/(admin)/finance' },
     ],
   },
